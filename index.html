@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polynomial Root Solver - Standalone</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .btn:hover {
+            background: #0056b3;
+        }
+        .btn-secondary {
+            background: #6c757d;
+        }
+        .btn-secondary:hover {
+            background: #545b62;
+        }
+        .result {
+            background: #e8f5e8;
+            border: 1px solid #4caf50;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        .error {
+            background: #ffebee;
+            border: 1px solid #f44336;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .input-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            height: 200px;
+        }
+        .step {
+            margin-bottom: 20px;
+            padding: 15px;
+            border-left: 4px solid #007bff;
+            background: #f8f9fa;
+        }
+        .step h3 {
+            margin-top: 0;
+            color: #007bff;
+        }
+        .root-item {
+            background: #f1f3f4;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 4px;
+            border-left: 3px solid #28a745;
+        }
+        .decoded-value {
+            font-weight: bold;
+            color: #28a745;
+        }
+        .step-indicator {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ddd;
+            text-align: center;
+            line-height: 20px;
+            margin-right: 10px;
+        }
+        .step-active {
+            background: #007bff;
+            color: white;
+        }
+        .step-complete {
+            background: #28a745;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔐 Polynomial Root Solver - Standalone</h1>
+        <p>Find the secret coefficient C using polynomial roots</p>
+    </div>
+
+    <div class="card">
+        <h2>Input Test Case</h2>
+        <div class="input-group">
+            <label for="testCase">Enter JSON Test Case:</label>
+            <textarea id="testCase" placeholder="Paste your JSON test case here..."></textarea>
+        </div>
+        
+        <div>
+            <button class="btn" onclick="loadSampleTestCase()">Load Sample Test Case</button>
+            <button class="btn btn-secondary" onclick="loadSecondTestCase()">Load Second Test Case</button>
+            <button class="btn" onclick="processTestCase()">Solve Polynomial</button>
+        </div>
+    </div>
+
+    <div id="stepIndicator" class="card" style="display: none;">
+        <h2>Processing Steps</h2>
+        <div class="step">
+            <h3>Current Step: <span id="currentStepText">Ready</span></h3>
+            <p>Step <span id="currentStepNumber">0</span> of 5</p>
+            <div id="stepProgress"></div>
+        </div>
+    </div>
+
+    <div id="errorDisplay" class="error" style="display: none;">
+        <h3>❌ Error</h3>
+        <p id="errorMessage"></p>
+    </div>
+
+    <div id="resultDisplay" class="card" style="display: none;">
+        <h2>✅ Solution Results</h2>
+        
+        <div class="result">
+            <h3>Problem Summary</h3>
+            <p><strong>Number of roots (n):</strong> <span id="resultN">-</span></p>
+            <p><strong>Minimum required roots (k):</strong> <span id="resultK">-</span></p>
+            <p><strong>Polynomial degree:</strong> <span id="resultDegree">-</span></p>
+            <p><strong>Secret coefficient C:</strong> <span id="resultC" class="decoded-value">-</span></p>
+        </div>
+
+        <div class="result">
+            <h3>Decoded Roots</h3>
+            <div id="decodedRoots"></div>
+        </div>
+
+        <div class="result">
+            <h3>How to Verify Manually</h3>
+            <p>1. The polynomial has degree <span id="verifyDegree">-</span></p>
+            <p>2. We have <span id="verifyN">-</span> roots, which is more than the minimum required <span id="verifyK">-</span></p>
+            <p>3. The secret C = <span id="verifyC">-</span> is the constant term</p>
+            <p>4. You can verify by plugging any <span id="verifyK2">-</span> roots into the polynomial</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>📚 How It Works</h2>
+        
+        <div class="step">
+            <h3>Step 1: Parse Input</h3>
+            <p>Read the JSON input containing n roots and k minimum required roots.</p>
+        </div>
+
+        <div class="step">
+            <h3>Step 2: Decode Y Values</h3>
+            <p>Convert each Y value from its given base (2, 3, 4, 6, 7, 8, 10, 12, 15, 16) to decimal.</p>
+            <p>Example: "111" in base 2 = 7 in decimal</p>
+        </div>
+
+        <div class="step">
+            <h3>Step 3: Solve Polynomial</h3>
+            <p>Use Lagrange interpolation to find the constant term C.</p>
+            <p>For a polynomial of degree m, we need m+1 points (k = m+1).</p>
+        </div>
+
+        <div class="step">
+            <h3>Step 4: Verify Solution</h3>
+            <p>Ensure we have enough roots (≥ k) to uniquely determine the polynomial.</p>
+            <p>The secret C is the constant term of the polynomial.</p>
+        </div>
+    </div>
+
+    <script>
+        // Function to decode a value from a given base
+        function decodeValue(value, base) {
+            try {
+                if (base === '16') return parseInt(value, 16);
+                if (base === '10') return parseInt(value, 10);
+                if (base === '2') return parseInt(value, 2);
+                if (base === '3') return parseInt(value, 3);
+                if (base === '4') return parseInt(value, 4);
+                if (base === '6') return parseInt(value, 6);
+                if (base === '7') return parseInt(value, 7);
+                if (base === '8') return parseInt(value, 8);
+                if (base === '12') return parseInt(value, 12);
+                if (base === '15') return parseInt(value, 15);
+                throw new Error(`Unsupported base: ${base}`);
+            } catch (err) {
+                throw new Error(`Error decoding value "${value}" in base ${base}: ${err.message}`);
+            }
+        }
+
+        // Function to solve polynomial using Lagrange interpolation
+        function solvePolynomial(roots) {
+            try {
+                const n = roots.length;
+                if (n === 0) throw new Error('No roots provided');
+
+                let constantTerm = 0;
+                
+                for (let i = 0; i < n; i++) {
+                    let product = 1;
+                    for (let j = 0; j < n; j++) {
+                        if (i !== j) {
+                            product *= roots[j].x / (roots[j].x - roots[i].x);
+                        }
+                    }
+                    constantTerm += roots[i].y * product;
+                }
+
+                return Math.round(constantTerm);
+            } catch (err) {
+                throw new Error(`Error solving polynomial: ${err.message}`);
+            }
+        }
+
+        // Function to update step indicator
+        function updateStepIndicator(step, text) {
+            document.getElementById('stepIndicator').style.display = 'block';
+            document.getElementById('currentStepText').textContent = text;
+            document.getElementById('currentStepNumber').textContent = step;
+            
+            const stepProgress = document.getElementById('stepProgress');
+            stepProgress.innerHTML = '';
+            
+            const steps = ['Parse Input', 'Extract Keys', 'Decode Values', 'Solve Polynomial', 'Verify'];
+            for (let i = 0; i < steps.length; i++) {
+                const stepDiv = document.createElement('div');
+                stepDiv.className = 'step-indicator';
+                if (i < step - 1) {
+                    stepDiv.className += ' step-complete';
+                    stepDiv.textContent = '✓';
+                } else if (i === step - 1) {
+                    stepDiv.className += ' step-active';
+                    stepDiv.textContent = i + 1;
+                } else {
+                    stepDiv.textContent = i + 1;
+                }
+                stepProgress.appendChild(stepDiv);
+            }
+        }
+
+        // Function to process the test case
+        function processTestCase() {
+            try {
+                // Hide previous results
+                document.getElementById('errorDisplay').style.display = 'none';
+                document.getElementById('resultDisplay').style.display = 'none';
+                document.getElementById('stepIndicator').style.display = 'none';
+
+                const testCase = document.getElementById('testCase').value;
+                if (!testCase.trim()) {
+                    throw new Error('Please enter a test case');
+                }
+
+                // Step 1: Parse JSON
+                updateStepIndicator(1, 'Parsing JSON input');
+                let data;
+                try {
+                    data = JSON.parse(testCase);
+                } catch (err) {
+                    throw new Error(`Invalid JSON format: ${err.message}`);
+                }
+
+                // Step 2: Extract keys
+                updateStepIndicator(2, 'Extracting keys (n and k)');
+                const { keys, ...roots } = data;
+                if (!keys || !keys.n || !keys.k) {
+                    throw new Error('Missing required keys: n and k');
+                }
+
+                const n = keys.n;
+                const k = keys.k;
+
+                // Step 3: Decode Y values
+                updateStepIndicator(3, 'Decoding Y values from different bases');
+                const decodedRoots = [];
+                
+                for (let i = 1; i <= n; i++) {
+                    const root = roots[i];
+                    if (!root || !root.base || !root.value) {
+                        throw new Error(`Missing data for root ${i}`);
+                    }
+
+                    const x = i;
+                    const y = decodeValue(root.value, root.base);
+                    
+                    decodedRoots.push({
+                        x: x,
+                        y: y,
+                        originalValue: root.value,
+                        base: root.base
+                    });
+                }
+
+                // Step 4: Solve polynomial
+                updateStepIndicator(4, 'Solving polynomial using Lagrange interpolation');
+                const secretC = solvePolynomial(decodedRoots);
+
+                // Step 5: Verify with k roots
+                updateStepIndicator(5, 'Verifying minimum required roots (k)');
+                if (decodedRoots.length < k) {
+                    throw new Error(`Not enough roots. Need at least ${k} roots, but only have ${decodedRoots.length}`);
+                }
+
+                // Display results
+                displayResults(n, k, decodedRoots, secretC);
+
+            } catch (err) {
+                showError(err.message);
+            }
+        }
+
+        // Function to display results
+        function displayResults(n, k, decodedRoots, secretC) {
+            document.getElementById('resultN').textContent = n;
+            document.getElementById('resultK').textContent = k;
+            document.getElementById('resultDegree').textContent = k - 1;
+            document.getElementById('resultC').textContent = secretC;
+
+            document.getElementById('verifyDegree').textContent = k - 1;
+            document.getElementById('verifyN').textContent = n;
+            document.getElementById('verifyK').textContent = k;
+            document.getElementById('verifyC').textContent = secretC;
+            document.getElementById('verifyK2').textContent = k;
+
+            // Display decoded roots
+            const decodedRootsDiv = document.getElementById('decodedRoots');
+            decodedRootsDiv.innerHTML = '';
+            
+            decodedRoots.forEach((root, index) => {
+                const rootDiv = document.createElement('div');
+                rootDiv.className = 'root-item';
+                rootDiv.innerHTML = `
+                    <p><strong>Root ${root.x}:</strong></p>
+                    <p>Original value: ${root.originalValue} (base ${root.base})</p>
+                    <p>Decoded value: <span class="decoded-value">${root.y}</span></p>
+                    <p>Point: (${root.x}, ${root.y})</p>
+                `;
+                decodedRootsDiv.appendChild(rootDiv);
+            });
+
+            document.getElementById('resultDisplay').style.display = 'block';
+        }
+
+        // Function to show error
+        function showError(message) {
+            document.getElementById('errorMessage').textContent = message;
+            document.getElementById('errorDisplay').style.display = 'block';
+            document.getElementById('stepIndicator').style.display = 'none';
+        }
+
+        // Function to load sample test case
+        function loadSampleTestCase() {
+            const sample = `{
+  "keys": {
+    "n": 4,
+    "k": 3
+  },
+  "1": {
+    "base": "10",
+    "value": "4"
+  },
+  "2": {
+    "base": "2",
+    "value": "111"
+  },
+  "3": {
+    "base": "10",
+    "value": "12"
+  },
+  "4": {
+    "base": "4",
+    "value": "213"
+  }
+}`;
+            document.getElementById('testCase').value = sample;
+        }
+
+        // Function to load second test case
+        function loadSecondTestCase() {
+            const second = `{
+  "keys": {
+    "n": 10,
+    "k": 7
+  },
+  "1": {
+    "base": "6",
+    "value": "13444211440455345511"
+  },
+  "2": {
+    "base": "15",
+    "value": "aed7015a346d63"
+  },
+  "3": {
+    "base": "15",
+    "value": "6aeeb69631c227c"
+  },
+  "4": {
+    "base": "16",
+    "value": "e1b5e05623d881f"
+  },
+  "5": {
+    "base": "8",
+    "value": "316034514573652620673"
+  },
+  "6": {
+    "base": "3",
+    "value": "2122212201122002221120200210011020220200"
+  },
+  "7": {
+    "base": "3",
+    "value": "20120221122211000100210021102001201112121"
+  },
+  "8": {
+    "base": "6",
+    "value": "20220554335330240002224253"
+  },
+  "9": {
+    "base": "12",
+    "value": "45153788322a1255483"
+  },
+  "10": {
+    "base": "7",
+    "value": "1101613130313526312514143"
+  }
+}`;
+            document.getElementById('testCase').value = second;
+        }
+
+        // Load sample test case by default
+        window.onload = function() {
+            loadSampleTestCase();
+        };
+    </script>
+</body>
+</html>
